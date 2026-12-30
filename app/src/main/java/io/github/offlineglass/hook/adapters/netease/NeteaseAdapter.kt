@@ -63,8 +63,10 @@ internal object NeteaseAdapter : TargetAdapter {
                 view.width > 0 && view.height > 0 && view.childCount in 2..6
         }
         if (navigation != null) {
-            val tabs = NeteaseTabs.read(navigation) ?: return null
-            return NavigationCandidate(navigation, tabs.slots, 1_000)
+            // A row we cannot model must not block the mini-player fallback.
+            NeteaseTabs.read(navigation)?.let { tabs ->
+                return NavigationCandidate(navigation, tabs.slots, 1_000)
+            }
         }
         val miniPlayer = AdapterNavigationSearch.findFirst(root) { view ->
             view.isAttachedToWindow && view.visibility == View.VISIBLE &&

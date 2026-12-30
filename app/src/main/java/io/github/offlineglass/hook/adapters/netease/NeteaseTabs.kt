@@ -73,7 +73,7 @@ internal class NeteaseTabs private constructor(
         return runCatching {
             val tab = api.at.invoke(source, position)
             check(api.owner.invoke(tab) === source && api.position.invoke(tab) == position &&
-                api.code.invoke(tab) == nativeCodes[position])
+                (api.code?.invoke(tab) as? String).orEmpty() == nativeCodes[position])
             api.select.invoke(tab, api.click)
             true
         }.onFailure { android.util.Log.w("NeteaseTabs", "Native tab selection failed", it) }.getOrDefault(false)
@@ -84,7 +84,7 @@ internal class NeteaseTabs private constructor(
         private const val FOLLOWING = "关注"
         private const val MAX_LIVE_TITLE = 12
         private val codes = listOf("main", "search", "social", "mine")
-        private data class Contract(val at: Method, val code: Method, val owner: Method, val position: Method,
+        private data class Contract(val at: Method, val code: Method?, val owner: Method, val position: Method,
             val count: Method, val selected: Method, val select: Method, val click: Any)
         private val bindings = mutableMapOf<Class<*>, Contract?>()
         private fun syncableCodes(nativeCodes: List<String>): Boolean =
@@ -104,7 +104,9 @@ internal class NeteaseTabs private constructor(
                     val members = type.declaredMethods.filter { it.parameterCount == 0 && !Modifier.isStatic(it.modifiers) }
                     fun unique(result: Class<*>) = members.singleOrNull { it.returnType == result }
                     val owner = unique(row) ?: return@mapNotNull null
-                    val code = unique(String::class.java) ?: return@mapNotNull null
+                    // Releases from 9.6 on drop the stable tab code. Keep the
+                    // row usable: the glass bar draws and taps these cells.
+                    val code = unique(String::class.java)
                     val position = unique(Integer.TYPE) ?: return@mapNotNull null
                     if (members.none { it.returnType == View::class.java }) return@mapNotNull null
                     val select = type.declaredMethods.singleOrNull {
@@ -117,7 +119,7 @@ internal class NeteaseTabs private constructor(
                     val origins = select.parameterTypes.single().enumConstants.orEmpty().filterIsInstance<Enum<*>>()
                     if (origins.none { it.name == "TAB_SLIDE" }) return@mapNotNull null
                     val click = origins.singleOrNull { it.name == "TAB_CLICK" } ?: return@mapNotNull null
-                    listOf(method, owner, code, position, select).forEach { it.isAccessible = true }
+                    listOfNotNull(method, owner, code, position, select).forEach { it.isAccessible = true }
                     Contract(method, code, owner, position, count, selected, select, click)
                 }.single()
             }.onFailure { android.util.Log.w("NeteaseTabs", "Missing or ambiguous navigation model", it) }.getOrNull()
@@ -133,12 +135,12 @@ internal class NeteaseTabs private constructor(
                 val nativeCodes = List(count) { position ->
                     val tab = api.at.invoke(row, position) ?: return null
                     if (api.owner.invoke(tab) !== row || api.position.invoke(tab) != position) return null
-                    api.code.invoke(tab) as String
+                    (api.code?.invoke(tab) as? String).orEmpty()
                 }
                 // Roles are positions: a renamed or extended row still maps
                 // one-to-one, and only the known four-code set stays writable.
                 val roles = List(count) { it }
-                if (nativeCodes.distinct().size != count) return null
+                if (nativeCodes.all { it.isNotEmpty() } && nativeCodes.distinct().size != count) return null
                 NeteaseTabs(row, roles, List(count) { row.getChildAt(it) }, api, nativeCodes)
             }.getOrNull()
         }

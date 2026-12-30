@@ -11,8 +11,9 @@ internal val targetSpec: TargetSpec = TargetSpec("netease", "com.netease.cloudmu
                 "com.netease.cloudmusic.music.biz.recentplay.ui.activity.MyRecentPlayActivity",
                 "com.netease.cloudmusic.music.biz.rn.activity.MainProcessRNActivity",
             ),
-            idHints = setOf("mainNavigationTabLayout"),
+            // 9.6 renamed the home row id to bottomNav; keep the legacy name.
+            idHints = setOf("bottomNav", "mainNavigationTabLayout"),
             classHints = setOf("com.netease.cloudmusic.theme.ui.NavigationTabLayout", "MainActivity"),
             // Match on both the classic four-cell row and the newer five-cell one.
-            textHints = setOf("首页", "搜索", "发现", "云村", "我的"), preferredSlots = 2..5,
+            textHints = setOf("首页", "搜索", "发现", "云村", "播客", "K歌", "我的"), preferredSlots = 2..5,
             hideOptions = listOf(HideOption("隐藏搜索", 1), HideOption("隐藏笔记", 2)), entryLabels = listOf("首页", "搜索", "笔记", "我的"), glassAccentColor = 0xFFC20C0C.toInt(), sceneVisibilityAnimation = true)

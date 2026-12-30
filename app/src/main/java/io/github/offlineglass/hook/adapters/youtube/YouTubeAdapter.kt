@@ -46,12 +46,60 @@ internal object YouTubeAdapter : TargetAdapter {
         }
         if (binding == null) {
             android.util.Log.w("YouTubeGlassDiag", "Pivot row roles or native click targets could not be verified")
+            if (!pivotDiagnosticWritten) {
+                pivotDiagnosticWritten = true
+                val dump = buildString {
+                    append("source ").append(describe(source))
+                        .append(" shown=").append(source.isShown)
+                        .append(" size=").append(source.width).append('x').append(source.height)
+                        .append(" children=").append(source.childCount).append('\n')
+                    val parent = source.parent as? android.view.View
+                    append("parent ").append(parent?.let { describe(it) } ?: "-").append('\n')
+                    for (index in 0 until source.childCount) {
+                        val child = source.getChildAt(index)
+                        append('[').append(index).append("] ").append(describe(child))
+                            .append(" clickable=").append(child.isClickable)
+                            .append(" listener=").append(child.hasOnClickListeners())
+                            .append('\n')
+                        val group = child as? android.view.ViewGroup ?: continue
+                        for (deep in 0 until minOf(group.childCount, 8)) {
+                            val leaf = group.getChildAt(deep)
+                            append("    [").append(index).append('.').append(deep).append("] ")
+                                .append(describe(leaf))
+                                .append(" clickable=").append(leaf.isClickable)
+                                .append(" listener=").append(leaf.hasOnClickListeners())
+                                .append('\n')
+                            val leafGroup = leaf as? android.view.ViewGroup ?: continue
+                            for (inner in 0 until minOf(leafGroup.childCount, 6)) {
+                                val nested = leafGroup.getChildAt(inner)
+                                append("        [").append(index).append('.').append(deep).append('.').append(inner)
+                                    .append("] ").append(describe(nested))
+                                    .append(" listener=").append(nested.hasOnClickListeners())
+                                    .append('\n')
+                            }
+                        }
+                    }
+                }
+                android.util.Log.w("YouTubeGlassDiag", "pivot dump: " + dump.replace('\n', '|'))
+                source.post {
+                    runCatching {
+                        java.io.File(source.context.getExternalFilesDir(null), "youtube_pivot_dump.txt")
+                            .writeText(dump)
+                    }
+                }
+            }
             return null
         }
         // Host indices remain the settings indices even if the native row
         // omits a role. Availability and dispatch use the verified cell map.
         return NavigationCandidate(source, 5, 100)
     }
+
+    private fun describe(view: android.view.View): String =
+        view.javaClass.simpleName +
+            " id=" + (AdapterNavigationSearch.resourceEntryName(view) ?: "-") +
+            " cd=" + (view.contentDescription ?: "-") +
+            " text=" + ((view as? TextView)?.text ?: "-")
     override val supportsNativeEnglishLocale = true
     override fun onConfigurationReady(context: Context, param: io.github.offlineglass.hook.compat.callbacks.XC_LoadPackage.LoadPackageParam) {
         YouTubeSpeedHaptics.install(context, param.classLoader)

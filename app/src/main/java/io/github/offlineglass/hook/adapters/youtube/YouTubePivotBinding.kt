@@ -55,10 +55,10 @@ internal class YouTubePivotBinding private constructor(
                     ?: return null
                 val slot = YouTubePivotRoles.slot(label)
                 if (slot < 0 || present[slot]) return null
-                val image = child(cell, "image") as? ImageView
-                val avatar = (child(cell, "thumbnail_layout") as? ViewGroup)
-                    ?.let { child(it, "pivot_bar_thumbnail") as? ImageView }
-                val icon = (if (slot == 4) avatar ?: image else image) ?: return null
+                val thumbnail = child(cell, "thumbnail_layout") as? ViewGroup
+                val image = (thumbnail?.let { child(it, "image") } ?: child(cell, "image")) as? ImageView
+                val avatar = thumbnail?.let { child(it, "pivot_bar_thumbnail") as? ImageView }
+                val icon = (if (slot == 4) avatar ?: image else image ?: avatar) ?: return null
                 present[slot] = true
                 entries += Entry(slot, cell, icon, label, text)
             }

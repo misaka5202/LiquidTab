@@ -37,7 +37,9 @@ internal class YouTubeBottomGradient(private val host: GlassHostLayout) {
         // Keep the screen-edge fade fixed while the bar slides; only its alpha
         // follows the existing animation. Never transform any feed/video view.
         val top = host.top.coerceAtLeast(0)
-        val height = (parent.height - top).coerceAtLeast(1)
+        // Keep the tint behind the floating bar only; stretching it to the
+        // viewport bottom left a dark band under the bar on YouTube.
+        val height = host.height.coerceAtLeast(1)
         val params = current.layoutParams as FrameLayout.LayoutParams
         if (params.width != parent.width || params.height != height || params.topMargin != top) {
             params.width = parent.width; params.height = height

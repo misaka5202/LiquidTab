@@ -13,5 +13,6 @@ internal val targetSpec: TargetSpec = TargetSpec("netease", "com.netease.cloudmu
             ),
             idHints = setOf("mainNavigationTabLayout"),
             classHints = setOf("com.netease.cloudmusic.theme.ui.NavigationTabLayout", "MainActivity"),
-            textHints = setOf("发现", "云村", "我的"), preferredSlots = 2..5,
-            hideOptions = listOf(HideOption("隐藏播客", 1), HideOption("隐藏云村", 2)), entryLabels = listOf("发现", "云村", "播客", "K歌", "我的"), glassAccentColor = 0xFFC20C0C.toInt(), sceneVisibilityAnimation = true)
+            // Match on both the classic four-cell row and the newer five-cell one.
+            textHints = setOf("首页", "搜索", "发现", "云村", "我的"), preferredSlots = 2..5,
+            hideOptions = listOf(HideOption("隐藏搜索", 1), HideOption("隐藏笔记", 2)), entryLabels = listOf("首页", "搜索", "笔记", "我的"), glassAccentColor = 0xFFC20C0C.toInt(), sceneVisibilityAnimation = true)

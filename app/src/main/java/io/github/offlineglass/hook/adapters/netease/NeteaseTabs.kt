@@ -17,11 +17,11 @@ import java.lang.reflect.Modifier
  */
 internal class NeteaseTabs private constructor(
     val source: ViewGroup, val roles: List<Int>, private val cells: List<View>, private val api: Contract,
-    private val nativeCodes: List<String>,
+    private val nativeCodes: List<String>, private val allCodes: List<String>, private val total: Int,
 ) {
     val slots: Int = roles.size
     /** True when the app exposes the classic four-code row we may rewrite natively. */
-    val syncable: Boolean = syncableCodes(nativeCodes)
+    val syncable: Boolean = syncableCodes(allCodes)
 
     // The native pager can replace Notes with Following in the same visual slot.
     // Keep the original code for dispatch and observe the active plugin's tabTitle
@@ -38,8 +38,8 @@ internal class NeteaseTabs private constructor(
         else (if (1 in roles) 0 else 2) or (if (SOCIAL in roles && !following) 0 else 4)
 
     fun label(role: Int): String {
-        val position = roles.indexOf(role)
-        if (position < 0) return neteaseLabelsFor(role).getOrNull(role).orEmpty()
+        val position = role
+        if (position !in roles.indices) return ""
         (cells.getOrNull(position) as? ViewGroup)?.let { cell ->
             liveTitle(cell)?.let { return it }
         }
@@ -62,18 +62,25 @@ internal class NeteaseTabs private constructor(
         return null
     }
 
-    fun current(row: ViewGroup): Boolean = row === source && row.childCount == cells.size &&
-        cells.indices.all { row.getChildAt(it) === cells[it] } &&
+    fun current(row: ViewGroup): Boolean = row === source && row.childCount == total &&
+        roles.indices.all { row.getChildAt(roles[it]) === cells[it] } &&
         (socialCell == null || following == hasFollowingTitle())
-    fun selection() = runCatching { roles.getOrNull(api.selected.invoke(source) as Int) }.getOrNull()
+    fun selection(): Int? = runCatching {
+        roles.indexOf(api.selected.invoke(source) as Int).takeIf { it >= 0 }
+    }.getOrNull()
     fun tap(role: Int): Boolean {
-        if (!source.isAttachedToWindow || !current(source)) return false
-        val position = roles.indexOf(role)
-        if (cells.getOrNull(position)?.isEnabled != true) return false
+        if (!source.isAttachedToWindow) return false
+        val nativePosition = roles.getOrNull(role) ?: return false
+        val cell = cells.getOrNull(role) ?: return false
+        if (!cell.isEnabled) return false
+        // The visible cell carries the app's own click listener, so replaying
+        // that click follows the same route as a real touch on the native bar.
+        runCatching { if (cell.performClick()) return true }
         return runCatching {
-            val tab = api.at.invoke(source, position)
-            check(api.owner.invoke(tab) === source && api.position.invoke(tab) == position &&
-                (api.code?.invoke(tab) as? String).orEmpty() == nativeCodes[position])
+            if (!current(source)) return false
+            val tab = api.at.invoke(source, nativePosition)
+            check(api.owner.invoke(tab) === source && api.position.invoke(tab) == nativePosition &&
+                (api.code?.invoke(tab) as? String).orEmpty() == nativeCodes[role])
             api.select.invoke(tab, api.click)
             true
         }.onFailure { android.util.Log.w("NeteaseTabs", "Native tab selection failed", it) }.getOrDefault(false)
@@ -132,16 +139,18 @@ internal class NeteaseTabs private constructor(
             return runCatching {
                 val count = api.count.invoke(row) as Int
                 if (count != row.childCount) return null
-                val nativeCodes = List(count) { position ->
+                val allCodes = List(count) { position ->
                     val tab = api.at.invoke(row, position) ?: return null
                     if (api.owner.invoke(tab) !== row || api.position.invoke(tab) != position) return null
                     (api.code?.invoke(tab) as? String).orEmpty()
                 }
-                // Roles are positions: a renamed or extended row still maps
-                // one-to-one, and only the known four-code set stays writable.
-                val roles = List(count) { it }
-                if (nativeCodes.all { it.isNotEmpty() } && nativeCodes.distinct().size != count) return null
-                NeteaseTabs(row, roles, List(count) { row.getChildAt(it) }, api, nativeCodes)
+                if (allCodes.all { it.isNotEmpty() } && allCodes.distinct().size != count) return null
+                // Mirror the app's own tab customisation: a tab the app hides
+                // stays hidden instead of being drawn as an extra button.
+                val roles = (0 until count).filter { row.getChildAt(it).visibility == View.VISIBLE }
+                if (roles.isEmpty()) return null
+                NeteaseTabs(row, roles, roles.map { row.getChildAt(it) }, api,
+                    roles.map { allCodes[it] }, allCodes, count)
             }.getOrNull()
         }
     }

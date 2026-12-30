@@ -41,6 +41,9 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # Default package list still requests the retired "tools" package.
+          packages: platform-tools
 
       - name: Install SDK components
         shell: bash

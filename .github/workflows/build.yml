@@ -46,13 +46,20 @@ jobs:
           packages: platform-tools
 
       - name: Install SDK components
-        shell: bash
+        shell: pwsh
         run: |
-          sdkmanager --install "platform-tools" "platforms;android-37.1" \
-            "build-tools;${BUILD_TOOLS_VERSION}" "ndk;${ANDROID_NDK_VERSION}" >/dev/null
-          echo "ANDROID_HOME=${ANDROID_SDK_ROOT}" >>"$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT}" >>"$GITHUB_ENV"
-          echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${ANDROID_NDK_VERSION}" >>"$GITHUB_ENV"
+          # Git Bash does not resolve the sdkmanager shim, so call the .bat directly.
+          $sdk = Join-Path $env:ANDROID_HOME 'cmdline-tools\latest\bin\sdkmanager.bat'
+          if (-not (Test-Path $sdk)) {
+            $sdk = (Get-ChildItem -Path $env:ANDROID_HOME -Filter sdkmanager.bat -Recurse |
+              Select-Object -First 1).FullName
+          }
+          & $sdk --channel=3 --install "platform-tools" "platforms;android-37.1" `
+            "build-tools;$env:BUILD_TOOLS_VERSION" "ndk;$env:ANDROID_NDK_VERSION"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "ANDROID_HOME=$env:ANDROID_SDK_ROOT" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "ANDROID_SDK_ROOT=$env:ANDROID_SDK_ROOT" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "ANDROID_NDK_HOME=$env:ANDROID_SDK_ROOT\ndk\$env:ANDROID_NDK_VERSION" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Set up Flutter (impellerc + shader_lib)
         uses: subosito/flutter-action@v2
@@ -78,21 +85,24 @@ jobs:
         run: ./gradlew --no-daemon :app:assembleRelease
 
       - name: Sign APK
-        shell: bash
+        shell: pwsh
         run: |
-          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
-          OUT="LiquidTab-netEase-96.apk"
-          KS="${RUNNER_TEMP}/debug.keystore"
-          keytool -genkeypair -v -keystore "$KS" -storepass android -keypass android \
-            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
-          BT="${ANDROID_HOME}/build-tools/${BUILD_TOOLS_VERSION}"
-          "$BT/zipalign.exe" -f -p 4 "$APK" "${APK%.apk}-aligned.apk"
-          "$BT/apksigner.bat" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
-            --ks-key-alias androiddebugkey --v1-signing-enabled true --v2-signing-enabled true \
-            --v3-signing-enabled true --out "$OUT" "${APK%.apk}-aligned.apk"
-          "$BT/apksigner.bat" verify --print-certs "$OUT"
-          ls -l "$OUT"
+          $apk = 'app\build\outputs\apk\release\app-release-unsigned.apk'
+          $aligned = 'app\build\outputs\apk\release\app-release-aligned.apk'
+          $out = 'LiquidTab-netEase-96.apk'
+          $ks = Join-Path $env:RUNNER_TEMP 'debug.keystore'
+          $bt = Join-Path $env:ANDROID_HOME "build-tools\$env:BUILD_TOOLS_VERSION"
+          keytool -genkeypair -keystore $ks -storepass android -keypass android -alias androiddebugkey `
+            -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=Android,C=US'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$bt\zipalign.exe" -f -p 4 $apk $aligned
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$bt\apksigner.bat" sign --ks $ks --ks-pass pass:android --key-pass pass:android `
+            --ks-key-alias androiddebugkey --v1-signing-enabled true --v2-signing-enabled true `
+            --v3-signing-enabled true --out $out $aligned
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$bt\apksigner.bat" verify --print-certs $out
+          Get-Item $out | Select-Object Name, Length
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

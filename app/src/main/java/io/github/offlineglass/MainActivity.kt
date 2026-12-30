@@ -12,8 +12,7 @@ import io.github.offlineglass.config.GlassConfig
 import io.github.offlineglass.config.LocalSettings
 import io.github.offlineglass.config.ManagerSettings
 import io.github.offlineglass.config.UiMode
-import io.github.offlineglass.ui.ManagerRoot
-import io.github.offlineglass.ui.OfflineGlassTheme
+import io.github.offlineglass.ui.m3.M3Root
 import io.github.offlineglass.ui.UiActions
 import io.github.offlineglass.hook.AppMasterSwitchReceiver
 import java.util.concurrent.Executors
@@ -58,10 +57,7 @@ class MainActivity : ComponentActivity() {
         settingsState = mutableStateOf(LocalSettings.snapshot(this))
 
         setContent {
-            val settings = settingsState.value
-            OfflineGlassTheme(settings) {
-                ManagerRoot(settings, actions())
-            }
+            M3Root(settingsState.value, actions())
         }
     }
 

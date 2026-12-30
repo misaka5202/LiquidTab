@@ -71,7 +71,7 @@ jobs:
         shell: bash
         run: |
           flutter config --no-analytics >/dev/null
-          flutter precache --windows-x64 >/dev/null
+          flutter precache --win64 >/dev/null
           TOOLS="${FLUTTER_ROOT}/bin/cache/artifacts/engine/windows-x64"
           test -f "${TOOLS}/impellerc.exe"
           test -d "${TOOLS}/shader_lib"

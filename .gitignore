@@ -34,3 +34,6 @@ hs_err_pid*.log
 .*.xml
 # Local reverse-engineering archives; never publish extracted apps or private artifacts.
 /trash/
+/app/src/main/assets/mi_home_inprocess/
+/app/src/main/jniLibs/
+__pycache__/

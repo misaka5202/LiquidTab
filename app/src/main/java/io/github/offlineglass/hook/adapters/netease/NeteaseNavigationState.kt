@@ -29,13 +29,14 @@ internal class NeteaseNavigationState(
     private var navigationHeightPx = 0
     private var tabs: NeteaseTabs? = null
     override fun onHostWindowFocusChanged(hasFocus: Boolean) {
-        if (hasFocus && tabs != null) NeteaseTabsSync.resume()
+        if (hasFocus && tabs?.syncable == true) NeteaseTabsSync.resume()
     }
     private fun bind(row: ViewGroup): NeteaseTabs? {
         tabs?.takeIf { it.current(row) }?.let { return it }
         val next = NeteaseTabs.read(row) ?: return null
         tabs = next
-        NeteaseTabsSync.bind(next)
+        // Only the classic four-code row has a native configuration to rewrite.
+        if (next.syncable) NeteaseTabsSync.bind(next)
         activeHost?.post {
             if (tabs === next && next.current(row)) activeHost?.let { host ->
                 next.selection()?.let(host::snapToNavigationIndex)
@@ -195,7 +196,7 @@ internal class NeteaseNavigationState(
     }
 
     override fun draw(canvas: Canvas, frame: AdapterNavigationFrame) {
-        if (frame.slotCount != NETEASE_LABELS.size || frame.width <= 0 || frame.height <= 0) return
+        if (frame.slotCount !in 2..6 || frame.width <= 0 || frame.height <= 0) return
         val navHeight = navigationHeightPx.takeIf { it > 0 }?.toFloat() ?: frame.height.toFloat()
         val navTop = (frame.height - navHeight).coerceAtLeast(0f)
         val horizontalPadding = 4f * frame.density
@@ -210,7 +211,7 @@ internal class NeteaseNavigationState(
             labelPaint.alpha = 255
             canvas.save()
             canvas.scale(itemScale, itemScale, centerX, navTop + navHeight / 2f)
-            val label = tabs?.label(index) ?: NETEASE_LABELS[index]
+            val label = tabs?.label(index) ?: neteaseLabelsFor(frame.slotCount).getOrNull(index).orEmpty()
             val caption = if (label == "关注" && frame.managerEnglishLabels) {
                 when (NavigationLabelLocalization.language) {
                     ManagerLanguage.PORTUGUESE -> "Seguindo"

@@ -36,6 +36,25 @@ const val NETEASE_NAVIGATION_TAB_LAYOUT_CLASS =
 
 val NETEASE_LABELS = arrayOf("首页", "搜索", "笔记", "我的")
 
+/** Labels of the bottom row across CloudMusic layouts, keyed by slot count. */
+val NETEASE_LABELS_BY_SLOTS = mapOf(
+    4 to NETEASE_LABELS.toList(),
+    5 to listOf("发现", "云村", "播客", "K歌", "我的"),
+)
+
+/** Native tab codes reported by older (8.x-9.5) tab rows. */
+val NETEASE_NATIVE_TAB_LABELS = mapOf(
+    "main" to "首页",
+    "search" to "搜索",
+    "social" to "笔记",
+    "follow" to "关注",
+    "mine" to "我的",
+)
+
+fun neteaseLabelsFor(slots: Int): List<String> = NETEASE_LABELS_BY_SLOTS[slots] ?: emptyList()
+
+fun neteaseNativeTabLabel(code: String): String? = NETEASE_NATIVE_TAB_LABELS[code]
+
 const val NETEASE_MINE_INDEX = 3
 
 val NETEASE_NORMAL_ICON_NAMES = arrayOf(

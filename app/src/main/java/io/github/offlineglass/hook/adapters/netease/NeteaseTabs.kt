@@ -5,10 +5,24 @@ import android.view.ViewGroup
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
+/**
+ * CloudMusic bottom navigation model.
+ *
+ * Releases up to 9.5 expose a four-cell row whose native codes are
+ * main/search/social/mine, with the social cell optionally rendered as 关注.
+ * Newer releases carry five cells (发现/云村/播客/K歌/我的), so slots are
+ * addressed by position instead of a fixed role table. The app only accepts
+ * native tab edits for the four-code layout; everywhere else the glass bar
+ * draws and taps the row without writing the app's own tab configuration.
+ */
 internal class NeteaseTabs private constructor(
     val source: ViewGroup, val roles: List<Int>, private val cells: List<View>, private val api: Contract,
     private val nativeCodes: List<String>,
 ) {
+    val slots: Int = roles.size
+    /** True when the app exposes the classic four-code row we may rewrite natively. */
+    val syncable: Boolean = syncableCodes(nativeCodes)
+
     // The native pager can replace Notes with Following in the same visual slot.
     // Keep the original code for dispatch and observe the active plugin's tabTitle
     // when a social cell is reused without replacing the row.
@@ -20,8 +34,33 @@ internal class NeteaseTabs private constructor(
         val title = cell.getChildAt(0).contentDescription ?: return false
         return FOLLOWING.contentEquals(title)
     }
-    val hidden = (if (1 in roles) 0 else 2) or (if (SOCIAL in roles && !following) 0 else 4)
-    fun label(role: Int): String = if (role == SOCIAL && following) FOLLOWING else NETEASE_LABELS[role]
+    val hidden: Int = if (!syncable) 0
+        else (if (1 in roles) 0 else 2) or (if (SOCIAL in roles && !following) 0 else 4)
+
+    fun label(role: Int): String {
+        val position = roles.indexOf(role)
+        if (position < 0) return neteaseLabelsFor(role).getOrNull(role).orEmpty()
+        (cells.getOrNull(position) as? ViewGroup)?.let { cell ->
+            liveTitle(cell)?.let { return it }
+        }
+        neteaseNativeTabLabel(nativeCodes.getOrNull(position).orEmpty())?.let { return it }
+        return neteaseLabelsFor(slots).getOrNull(position).orEmpty()
+    }
+
+    /** Title the app already prints on a cell, so renamed rows still read correctly. */
+    private fun liveTitle(cell: ViewGroup): String? {
+        fun text(value: CharSequence?): String? {
+            val name = value?.toString()?.trim().orEmpty()
+            return if (name.isEmpty() || name.length > MAX_LIVE_TITLE) null else name
+        }
+        text(cell.contentDescription)?.let { return it }
+        for (index in 0 until cell.childCount) {
+            val child = cell.getChildAt(index)
+            text(child.contentDescription)?.let { return it }
+            if (child is android.widget.TextView) text(child.text)?.let { return it }
+        }
+        return null
+    }
 
     fun current(row: ViewGroup): Boolean = row === source && row.childCount == cells.size &&
         cells.indices.all { row.getChildAt(it) === cells[it] } &&
@@ -43,10 +82,14 @@ internal class NeteaseTabs private constructor(
     companion object {
         private const val SOCIAL = 2
         private const val FOLLOWING = "关注"
+        private const val MAX_LIVE_TITLE = 12
         private val codes = listOf("main", "search", "social", "mine")
         private data class Contract(val at: Method, val code: Method, val owner: Method, val position: Method,
             val count: Method, val selected: Method, val select: Method, val click: Any)
         private val bindings = mutableMapOf<Class<*>, Contract?>()
+        private fun syncableCodes(nativeCodes: List<String>): Boolean =
+            nativeCodes.toSet() == setOf("main", "search", "social", "mine") ||
+                nativeCodes.toSet() == setOf("main", "search", "follow", "mine")
         private fun contract(row: Class<*>): Contract? {
             if (bindings.containsKey(row)) return bindings[row]
             val result = runCatching {
@@ -82,7 +125,7 @@ internal class NeteaseTabs private constructor(
             return result
         }
         fun read(row: ViewGroup): NeteaseTabs? {
-            if (row.javaClass.name != NETEASE_NAVIGATION_TAB_LAYOUT_CLASS || row.childCount !in 2..4) return null
+            if (row.javaClass.name != NETEASE_NAVIGATION_TAB_LAYOUT_CLASS || row.childCount !in 2..6) return null
             val api = contract(row.javaClass) ?: return null
             return runCatching {
                 val count = api.count.invoke(row) as Int
@@ -92,8 +135,10 @@ internal class NeteaseTabs private constructor(
                     if (api.owner.invoke(tab) !== row || api.position.invoke(tab) != position) return null
                     api.code.invoke(tab) as String
                 }
-                val roles = nativeCodes.map { if (it == "follow") SOCIAL else codes.indexOf(it) }
-                if (-1 in roles || 0 !in roles || 3 !in roles || roles.distinct().size != count) return null
+                // Roles are positions: a renamed or extended row still maps
+                // one-to-one, and only the known four-code set stays writable.
+                val roles = List(count) { it }
+                if (nativeCodes.distinct().size != count) return null
                 NeteaseTabs(row, roles, List(count) { row.getChildAt(it) }, api, nativeCodes)
             }.getOrNull()
         }

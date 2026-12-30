@@ -26,7 +26,7 @@ internal object NeteaseAdapter : TargetAdapter {
     override val managesHostSiblingOrder = true
     override val snapIndicatorToSelectionOnRebind = true
     override fun estimateSlotCount(group: ViewGroup, spec: TargetSpec) =
-        if (acceptsNavigationSource(group)) NETEASE_LABELS.size else 0
+        if (acceptsNavigationSource(group)) NeteaseTabs.read(group)?.slots ?: 0 else 0
     override fun acceptsNavigationSource(navigation: ViewGroup) =
         if (navigation.javaClass.name == NETEASE_NAVIGATION_TAB_LAYOUT_CLASS)
             NeteaseTabs.read(navigation) != null
@@ -60,11 +60,11 @@ internal object NeteaseAdapter : TargetAdapter {
         val navigation = AdapterNavigationSearch.findFirst(root) { view ->
             view.javaClass.name == "com.netease.cloudmusic.theme.ui.NavigationTabLayout" &&
                 view.isAttachedToWindow && view.visibility == View.VISIBLE &&
-                view.width > 0 && view.height > 0 && view.childCount in 2..4
+                view.width > 0 && view.height > 0 && view.childCount in 2..6
         }
         if (navigation != null) {
-            if (NeteaseTabs.read(navigation) == null) return null
-            return NavigationCandidate(navigation, NETEASE_LABELS.size, 1_000)
+            val tabs = NeteaseTabs.read(navigation) ?: return null
+            return NavigationCandidate(navigation, tabs.slots, 1_000)
         }
         val miniPlayer = AdapterNavigationSearch.findFirst(root) { view ->
             view.isAttachedToWindow && view.visibility == View.VISIBLE &&

@@ -91,11 +91,12 @@ jobs:
           $apk = 'app\build\outputs\apk\release\app-release-unsigned.apk'
           $aligned = 'app\build\outputs\apk\release\app-release-aligned.apk'
           $out = 'LiquidTab-netEase-96.apk'
-          $ks = Join-Path $env:RUNNER_TEMP 'debug.keystore'
+          # Stable debug key committed to the repo: a fresh key per run makes
+          # every artifact unsigned-incompatible with the previously installed
+          # module and forces an uninstall, losing the module preferences.
+          $ks = Join-Path $env:GITHUB_WORKSPACE 'signing\liquidtab-debug.keystore'
+          if (-not (Test-Path $ks)) { Write-Error "missing $ks"; exit 1 }
           $bt = Join-Path $env:ANDROID_HOME "build-tools\$env:BUILD_TOOLS_VERSION"
-          keytool -genkeypair -keystore $ks -storepass android -keypass android -alias androiddebugkey `
-            -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=Android,C=US'
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & "$bt\zipalign.exe" -f -p 4 $apk $aligned
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & "$bt\apksigner.bat" sign --ks $ks --ks-pass pass:android --key-pass pass:android `

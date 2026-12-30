@@ -6,6 +6,8 @@ local.properties
 *.iml
 *.jks
 *.keystore
+# Public debug key: the CI artifact must stay installable over an existing module.
+!/signing/liquidtab-debug.keystore
 *.p12
 *.pfx
 *.pem
